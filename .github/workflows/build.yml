@@ -72,15 +72,31 @@ jobs:
           set +e
           sudo ln -sfn "$GITHUB_WORKSPACE/tmp" /t
           export TMPDIR=/t
+
+          MEM_GB=$(free -g | awk "/Mem:/ {print \$2}")
+          AVAIL_GB=$(df -BG --output=avail "$GITHUB_WORKSPACE" | tail -n1 | tr -dc "0-9")
+          if [ "$MEM_GB" -lt 12 ] && [ "$AVAIL_GB" -gt 20 ]; then
+            sudo fallocate -l 4G "$GITHUB_WORKSPACE/extra.swap"
+            sudo chmod 600 "$GITHUB_WORKSPACE/extra.swap"
+            sudo mkswap "$GITHUB_WORKSPACE/extra.swap"
+            sudo swapon "$GITHUB_WORKSPACE/extra.swap"
+          fi
+          JOBS=$([ "$MEM_GB" -lt 12 ] && echo 2 || nproc)
+          echo "=== RAM: ${MEM_GB}GB | Free Disk: ${AVAIL_GB}GB | Jobs: ${JOBS} ==="
+          free -h
+          df -h "$GITHUB_WORKSPACE" /
+
           mkdir -p "$GITHUB_WORKSPACE/fox_12.1/device/realme" "$GITHUB_WORKSPACE/out_artifacts" || exit 1
           cp -a "$GITHUB_WORKSPACE/device_tree" "$GITHUB_WORKSPACE/fox_12.1/device/realme/RE87BAL1" || exit 1
           cd "$GITHUB_WORKSPACE/fox_12.1" || exit 1
           export ALLOW_MISSING_DEPENDENCIES=true
           export LC_ALL="C"
+          export NINJA_STATUS="[%f/%t %p] "
           source build/envsetup.sh
           lunch twrp_RE87BAL1-eng || exit 1
-          mka adbd vendorbootimage 2>&1 | tee "$GITHUB_WORKSPACE/out_artifacts/build.log"
+          m -j"$JOBS" adbd vendorbootimage 2>&1 | tee "$GITHUB_WORKSPACE/out_artifacts/build.log"
           BUILD_RC=${PIPESTATUS[0]}
+          df -h "$GITHUB_WORKSPACE" / || true
           ls -lh out/target/product/RE87BAL1/ || true
           cp -v out/target/product/RE87BAL1/vendor_boot.img "$GITHUB_WORKSPACE/out_artifacts/" || true
           cp -v out/target/product/RE87BAL1/OrangeFox-*.zip "$GITHUB_WORKSPACE/out_artifacts/" || true
