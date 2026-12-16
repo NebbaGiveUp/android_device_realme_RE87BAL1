@@ -9,15 +9,7 @@ jobs:
     timeout-minutes: 180
 
     steps:
-      - name: Free Runner Disk Space
-        run: |
-          df -h
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
-          sudo docker image prune --all --force || true
-          sudo apt-get clean
-          df -h
-
-      - name: Install Build Dependencies
+      - name: Install Build Dependencies & Clean Runner Bloat
         run: |
           sudo apt-get update
           sudo apt-get install -y git aria2 bc bison build-essential ccache curl flex \
@@ -28,9 +20,26 @@ jobs:
           curl -s https://storage.googleapis.com/git-repo-downloads/repo -o repo
           chmod a+x repo
           sudo mv repo /usr/local/bin/repo
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift \
+            /opt/az /usr/local/share/chromium /usr/local/lib/node_modules
+          sudo docker image prune --all --force || true
+          sudo apt-get clean
           git config --global user.name "NebbaGiveUp"
           git config --global user.email "nebbagiveup@users.noreply.github.com"
           git config --global color.ui false
+
+      - name: Maximize Build Disk Space
+        uses: easimon/maximize-build-space@v10
+        with:
+          root-reserve-mb: 2048
+          swap-size-mb: 2048
+          remove-dotnet: "true"
+          remove-android: "true"
+          remove-haskell: "true"
+
+      - name: Verify Available Disk Space
+        run: df -h "$GITHUB_WORKSPACE" /
 
       - name: Checkout Device Tree
         uses: actions/checkout@v4
@@ -39,19 +48,23 @@ jobs:
 
       - name: Sync OrangeFox fox_12.1 (Shallow)
         run: |
-          git clone https://gitlab.com/OrangeFox/sync.git "$HOME/ofox_sync"
-          cd "$HOME/ofox_sync"
+          mkdir -p "$GITHUB_WORKSPACE/tmp"
+          export TMPDIR="$GITHUB_WORKSPACE/tmp"
+          git clone https://gitlab.com/OrangeFox/sync.git "$GITHUB_WORKSPACE/ofox_sync"
+          cd "$GITHUB_WORKSPACE/ofox_sync"
+          grep -n "repo " orangefox_sync.sh || true
           grep -q -- "--depth=1" orangefox_sync.sh || sed -i "s/repo init /repo init --depth=1 /g" orangefox_sync.sh
-          ./orangefox_sync.sh --branch 12.1 --path "$HOME/fox_12.1"
-          rm -rf "$HOME/fox_12.1/.repo"
-          df -h
+          ./orangefox_sync.sh --branch 12.1 --path "$GITHUB_WORKSPACE/fox_12.1" || { df -h; exit 1; }
+          rm -rf "$GITHUB_WORKSPACE/fox_12.1/.repo" "$GITHUB_WORKSPACE/ofox_sync"
+          df -h "$GITHUB_WORKSPACE"
 
       - name: Build OrangeFox vendorbootimage
         run: |
           set -o pipefail
-          mkdir -p "$HOME/fox_12.1/device/realme" "$GITHUB_WORKSPACE/out_artifacts"
-          cp -a "$GITHUB_WORKSPACE/device_tree" "$HOME/fox_12.1/device/realme/RE87BAL1"
-          cd "$HOME/fox_12.1"
+          export TMPDIR="$GITHUB_WORKSPACE/tmp"
+          mkdir -p "$GITHUB_WORKSPACE/fox_12.1/device/realme" "$GITHUB_WORKSPACE/out_artifacts"
+          cp -a "$GITHUB_WORKSPACE/device_tree" "$GITHUB_WORKSPACE/fox_12.1/device/realme/RE87BAL1"
+          cd "$GITHUB_WORKSPACE/fox_12.1"
           export ALLOW_MISSING_DEPENDENCIES=true
           export LC_ALL="C"
           source build/envsetup.sh
