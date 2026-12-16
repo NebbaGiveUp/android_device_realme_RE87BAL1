@@ -69,22 +69,23 @@ jobs:
 
       - name: Build OrangeFox vendorbootimage
         run: |
-          set -o pipefail
+          set +e
           sudo ln -sfn "$GITHUB_WORKSPACE/tmp" /t
           export TMPDIR=/t
-          mkdir -p "$GITHUB_WORKSPACE/fox_12.1/device/realme" "$GITHUB_WORKSPACE/out_artifacts"
-          cp -a "$GITHUB_WORKSPACE/device_tree" "$GITHUB_WORKSPACE/fox_12.1/device/realme/RE87BAL1"
-          cd "$GITHUB_WORKSPACE/fox_12.1"
+          mkdir -p "$GITHUB_WORKSPACE/fox_12.1/device/realme" "$GITHUB_WORKSPACE/out_artifacts" || exit 1
+          cp -a "$GITHUB_WORKSPACE/device_tree" "$GITHUB_WORKSPACE/fox_12.1/device/realme/RE87BAL1" || exit 1
+          cd "$GITHUB_WORKSPACE/fox_12.1" || exit 1
           export ALLOW_MISSING_DEPENDENCIES=true
           export LC_ALL="C"
           source build/envsetup.sh
-          source device/realme/RE87BAL1/vendorsetup.sh
-          lunch twrp_RE87BAL1-eng
+          lunch twrp_RE87BAL1-eng || exit 1
           mka adbd vendorbootimage 2>&1 | tee "$GITHUB_WORKSPACE/out_artifacts/build.log"
-          ls -lh out/target/product/RE87BAL1/
+          BUILD_RC=${PIPESTATUS[0]}
+          ls -lh out/target/product/RE87BAL1/ || true
           cp -v out/target/product/RE87BAL1/vendor_boot.img "$GITHUB_WORKSPACE/out_artifacts/" || true
           cp -v out/target/product/RE87BAL1/OrangeFox-*.zip "$GITHUB_WORKSPACE/out_artifacts/" || true
           cp -v out/target/product/RE87BAL1/OrangeFox-*.img "$GITHUB_WORKSPACE/out_artifacts/" || true
+          exit "$BUILD_RC"
 
       - name: Upload Build Artifacts
         if: always()
