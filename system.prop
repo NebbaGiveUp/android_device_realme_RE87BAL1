@@ -1,0 +1,12 @@
+ro.board.platform=ums9230
+ro.hardware=ums9230_nico
+ro.product.board=ums9230_nico
+ro.product.device=RE87BAL1
+ro.product.model=RMX3511
+ro.product.brand=realme
+ro.product.manufacturer=realme
+ro.boot.dynamic_partitions=true
+ro.build.ab_update=true
+sys.usb.configfs=1
+sys.usb.controller=musb-hdrc.1.auto
+persist.sys.usb.config=mtp,adb
