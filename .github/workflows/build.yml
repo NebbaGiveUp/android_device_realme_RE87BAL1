@@ -9,34 +9,43 @@ jobs:
     timeout-minutes: 180
 
     steps:
-      - name: Install Build Dependencies & Clean Runner Bloat
+      - name: Clean Runner Bloat & Install Build Dependencies
         run: |
+          df -h
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /usr/local/.ghcup /opt/hostedtoolcache /usr/local/share/boost \
+            /usr/share/swift /opt/az /usr/local/share/chromium \
+            /usr/local/lib/node_modules /usr/lib/jvm /usr/share/miniconda \
+            /usr/local/julia* /usr/local/share/powershell /usr/local/share/vcpkg \
+            /usr/lib/llvm-* /usr/share/google-cloud-sdk /usr/share/rust \
+            /usr/share/kotlinc /usr/share/gradle* /usr/share/sbt \
+            /usr/share/apache-maven* /opt/google /opt/microsoft \
+            /usr/lib/firefox /usr/local/aws-cli /usr/local/aws-sam-cli
+          sudo docker image prune --all --force || true
           sudo apt-get update
           sudo apt-get install -y git aria2 bc bison build-essential ccache curl flex \
             g++-multilib gcc-multilib gnupg gperf imagemagick lib32ncurses5-dev \
             lib32readline-dev lib32z1-dev liblz4-tool libncurses5 libncurses5-dev \
             libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync \
             schedtool squashfs-tools xsltproc zip zlib1g-dev python-is-python3 cpio
+          sudo apt-get clean
           curl -s https://storage.googleapis.com/git-repo-downloads/repo -o repo
           chmod a+x repo
           sudo mv repo /usr/local/bin/repo
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
-            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift \
-            /opt/az /usr/local/share/chromium /usr/local/lib/node_modules
-          sudo docker image prune --all --force || true
-          sudo apt-get clean
           git config --global user.name "NebbaGiveUp"
           git config --global user.email "nebbagiveup@users.noreply.github.com"
           git config --global color.ui false
+          df -h
 
       - name: Maximize Build Disk Space
         uses: easimon/maximize-build-space@v10
         with:
-          root-reserve-mb: 2048
-          swap-size-mb: 2048
+          root-reserve-mb: 1024
+          swap-size-mb: 0
           remove-dotnet: "true"
           remove-android: "true"
           remove-haskell: "true"
+          remove-codeql: "true"
 
       - name: Verify Available Disk Space
         run: df -h "$GITHUB_WORKSPACE" /
@@ -49,10 +58,10 @@ jobs:
       - name: Sync OrangeFox fox_12.1 (Shallow)
         run: |
           mkdir -p "$GITHUB_WORKSPACE/tmp"
-          export TMPDIR="$GITHUB_WORKSPACE/tmp"
+          sudo ln -sfn "$GITHUB_WORKSPACE/tmp" /t
+          export TMPDIR=/t
           git clone https://gitlab.com/OrangeFox/sync.git "$GITHUB_WORKSPACE/ofox_sync"
           cd "$GITHUB_WORKSPACE/ofox_sync"
-          grep -n "repo " orangefox_sync.sh || true
           grep -q -- "--depth=1" orangefox_sync.sh || sed -i "s/repo init /repo init --depth=1 /g" orangefox_sync.sh
           ./orangefox_sync.sh --branch 12.1 --path "$GITHUB_WORKSPACE/fox_12.1" || { df -h; exit 1; }
           rm -rf "$GITHUB_WORKSPACE/fox_12.1/.repo" "$GITHUB_WORKSPACE/ofox_sync"
@@ -61,7 +70,8 @@ jobs:
       - name: Build OrangeFox vendorbootimage
         run: |
           set -o pipefail
-          export TMPDIR="$GITHUB_WORKSPACE/tmp"
+          sudo ln -sfn "$GITHUB_WORKSPACE/tmp" /t
+          export TMPDIR=/t
           mkdir -p "$GITHUB_WORKSPACE/fox_12.1/device/realme" "$GITHUB_WORKSPACE/out_artifacts"
           cp -a "$GITHUB_WORKSPACE/device_tree" "$GITHUB_WORKSPACE/fox_12.1/device/realme/RE87BAL1"
           cd "$GITHUB_WORKSPACE/fox_12.1"
