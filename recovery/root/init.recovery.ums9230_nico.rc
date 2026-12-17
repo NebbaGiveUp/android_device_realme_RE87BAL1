@@ -1,10 +1,109 @@
 on init
+    install_keyring
     setprop sys.usb.configfs 1
     setprop sys.usb.controller "musb-hdrc.1.auto"
+    setprop crypto.ready 1
 
 on fs
     wait /dev/block/platform/soc/soc:ap-apb/20200000.ufs
     symlink /dev/block/platform/soc/soc:ap-apb/20200000.ufs /dev/block/bootdevice
+    mkdir /tmp/sprd_ss 0770 system system
+    chown system system /dev/trusty-ipc-dev0
+    chmod 0660 /dev/trusty-ipc-dev0
+    chown system system /dev/rpmb0
+    chmod 0660 /dev/rpmb0
 
 on boot
     start health-hal-2-1
+    start boot-hal-1-1
+
+on property:hwservicemanager.ready=true
+    start boot-hal-1-1
+    start vendor.rpmbproxy
+    start vendor.tee_rpc
+    start vendor.unisoc.keymint-1-0
+    start vendor.gatekeeper-1-0
+
+on property:crypto.ready=1
+    mkdir /tmp/sprd_ss 0770 system system
+    chown system system /dev/trusty-ipc-dev0
+    chmod 0660 /dev/trusty-ipc-dev0
+    chown system system /dev/rpmb0
+    chmod 0660 /dev/rpmb0
+    start servicemanager
+    start hwservicemanager
+    start boot-hal-1-1
+    start vendor.rpmbproxy
+    start vendor.tee_rpc
+    start vendor.unisoc.keymint-1-0
+    start vendor.gatekeeper-1-0
+
+on property:ro.crypto.uses_fs_ioc_add_encryption_key=true
+    start vendor.teensproxy
+    start vendor.nsproxy
+
+on property:ro.crypto.state=unsupported
+    stop vendor.unisoc.keymint-1-0
+    stop vendor.gatekeeper-1-0
+    stop vendor.tee_rpc
+    stop vendor.nsproxy
+    stop vendor.teensproxy
+    stop vendor.rpmbproxy
+
+on property:ro.crypto.state=unencrypted
+    stop vendor.unisoc.keymint-1-0
+    stop vendor.gatekeeper-1-0
+    stop vendor.tee_rpc
+    stop vendor.nsproxy
+    stop vendor.teensproxy
+    stop vendor.rpmbproxy
+
+on property:twrp.decrypt.done=true
+    stop vendor.unisoc.keymint-1-0
+    stop vendor.gatekeeper-1-0
+    stop vendor.tee_rpc
+    stop vendor.nsproxy
+    stop vendor.teensproxy
+    stop vendor.rpmbproxy
+
+service vendor.rpmbproxy /vendor/bin/sprdstorageproxyd -f rpmb -d /dev/trusty-ipc-dev0 -p /tmp/sprd_ss -r /dev/rpmb0
+    user root
+    group root
+    disabled
+    setenv LD_LIBRARY_PATH /vendor/lib64:/system/lib64
+    seclabel u:r:recovery:s0
+
+service vendor.teensproxy /vendor/bin/sprdstorageproxyd -f teens -d /dev/trusty-ipc-dev0 -p /data/vendor/sprd_tee_ss
+    user root
+    group root
+    disabled
+    setenv LD_LIBRARY_PATH /vendor/lib64:/system/lib64
+    seclabel u:r:recovery:s0
+
+service vendor.nsproxy /vendor/bin/sprdstorageproxyd -f ns -d /dev/trusty-ipc-dev0 -p /data/vendor/sprd_ss -r /dev/rpmb0
+    user root
+    group root
+    disabled
+    setenv LD_LIBRARY_PATH /vendor/lib64:/system/lib64
+    seclabel u:r:recovery:s0
+
+service vendor.tee_rpc /vendor/bin/tee_rpc
+    user root
+    group root
+    disabled
+    setenv LD_LIBRARY_PATH /vendor/lib64:/system/lib64
+    seclabel u:r:recovery:s0
+
+service vendor.unisoc.keymint-1-0 /vendor/bin/hw/android.hardware.security.keymint@1.0-unisoc.service
+    user root
+    group root
+    disabled
+    setenv LD_LIBRARY_PATH /vendor/lib64:/system/lib64
+    seclabel u:r:recovery:s0
+
+service vendor.gatekeeper-1-0 /vendor/bin/hw/android.hardware.gatekeeper@1.0-service.trusty
+    user root
+    group root
+    disabled
+    setenv LD_LIBRARY_PATH /vendor/lib64:/system/lib64
+    seclabel u:r:recovery:s0
