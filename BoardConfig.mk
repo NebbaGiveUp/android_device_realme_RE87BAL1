@@ -110,4 +110,6 @@ TWRP_INCLUDE_LOGCAT := true
 TARGET_USES_LOGD := true
 
 TW_INCLUDE_FASTBOOTD := true
-TW_EXCLUDE_MTP := true
+
+# Haptics (Unisoc sc27xx-vibra via AIDL IVibrator V2)
+TW_SUPPORT_INPUT_AIDL_HAPTICS := true

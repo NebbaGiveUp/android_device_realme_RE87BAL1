@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 export FOX_BUILD_DEVICE="RE87BAL1"
 export OF_MAINTAINER="NebbaGiveUp"
-export FOX_VARIANT="Milestone1"
 
 # Virtual A/B + vendor_boot recovery
 export FOX_AB_DEVICE=1
