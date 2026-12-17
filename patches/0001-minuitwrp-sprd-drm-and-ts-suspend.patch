@@ -1,0 +1,63 @@
+diff --git a/minuitwrp/graphics_drm.cpp b/minuitwrp/graphics_drm.cpp
+index 99ebd2842..8ab4ae650 100644
+--- a/minuitwrp/graphics_drm.cpp
++++ b/minuitwrp/graphics_drm.cpp
+@@ -71,7 +71,7 @@ struct drm_surface {
+ 
+ #define NUM_MAIN 1
+ #define NUM_PLANES 4
+-#define DEFAULT_NUM_LMS 2
++#define DEFAULT_NUM_LMS 1
+ 
+ struct Crtc {
+   drmModeObjectProperties *props;
+@@ -251,11 +251,11 @@ static int atomic_populate_plane(int plane, drmModeAtomicReqPtr atomic_req) {
+   crtc_x = (width/number_of_lms) * plane;
+ 
+   /* populate z-order property required for 4 layer mixer */
+-  if (number_of_lms == 4)
++  if (number_of_lms == 4) {
+     zpos = plane >> 1;
+-
+-  atomic_add_prop_to_plane(plane_res, atomic_req,
+-                           plane_res[plane].plane->plane_id, "zpos", zpos);
++    atomic_add_prop_to_plane(plane_res, atomic_req,
++                             plane_res[plane].plane->plane_id, "zpos", zpos);
++  }
+ 
+   if (atomic_add_prop_to_plane(plane_res, atomic_req,
+                                plane_res[plane].plane->plane_id, "FB_ID",
+@@ -359,12 +359,24 @@ static int drm_enable_crtc(drmModeAtomicReqPtr atomic_req) {
+   return setup_pipeline(atomic_req);
+ }
+ 
++static void sprd_ts_suspend(bool blank) {
++  int fd = open("/sys/touchscreen/ts_suspend", O_WRONLY);
++  if (fd >= 0) {
++    if (write(fd, blank ? "1" : "0", 1) < 0)
++      perror("Failed to write ts_suspend");
++    close(fd);
++  }
++}
++
+ static void drm_blank(minui_backend* backend __unused, bool blank) {
+   int ret = 0;
+ 
+   if (blank == current_blank_state)
+     return;
+ 
++  if (blank)
++    sprd_ts_suspend(true);
++
+   drmModeAtomicReqPtr atomic_req = drmModeAtomicAlloc();
+   if (!atomic_req) {
+      printf("Atomic Alloc failed\n");
+@@ -382,6 +394,8 @@ static void drm_blank(minui_backend* backend __unused, bool blank) {
+   if (!ret) {
+     printf("Atomic Commit succeed");
+     current_blank_state = blank;
++    if (!blank)
++      sprd_ts_suspend(false);
+   } else {
+     printf("Atomic Commit failed, rc = %d\n", ret);
+   }

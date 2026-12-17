@@ -1,0 +1,12 @@
+diff --git a/partitionmanager.cpp b/partitionmanager.cpp
+index b52a7d491..9df30acc3 100755
+--- a/partitionmanager.cpp
++++ b/partitionmanager.cpp
+@@ -19,6 +19,7 @@
+ 	along with TWRP.  If not, see <http://www.gnu.org/licenses/>.
+ */
+ 
++#include <private/android_filesystem_config.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
