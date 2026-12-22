@@ -1,0 +1,78 @@
+diff --git a/partitionmanager.cpp b/partitionmanager.cpp
+index b52a7d491..b91596ba9 100755
+--- a/partitionmanager.cpp
++++ b/partitionmanager.cpp
+@@ -3175,21 +3175,35 @@ bool TWPartitionManager::Disable_MTP(void) {
+ 		string productstr = product;
+ 		TWFunc::write_to_file("/config/usb_gadget/g1/idVendor", vendorstr);
+ 		TWFunc::write_to_file("/config/usb_gadget/g1/idProduct", productstr);
+-		usleep(2000);
++		for (int i = 0; i < 50; ++i) {
++			char state[PROPERTY_VALUE_MAX];
++			property_get("sys.usb.state", state, "");
++			if (strcmp(state, "none") == 0)
++				break;
++			usleep(20000);
++		}
+ 	}
+ #ifdef TW_HAS_MTP
+ 	if (mtppid) {
+ 		LOGINFO("Disabling MTP\n");
+ 		int status;
+-		kill(mtppid, SIGKILL);
++		pid_t pid = mtppid;
++		kill(pid, SIGKILL);
+ 		mtppid = 0;
+ 		// We don't care about the exit value, but this prevents a zombie process
+-		waitpid(mtppid, &status, 0);
++		waitpid(pid, &status, 0);
+ 		close(mtp_write_fd);
+ 		mtp_write_fd = -1;
+ 	}
+ #endif
+ 	property_set("sys.usb.config", "adb");
++	for (int i = 0; i < 100; ++i) {
++		char state[PROPERTY_VALUE_MAX];
++		property_get("sys.usb.state", state, "");
++		if (strcmp(state, "adb") == 0)
++			break;
++		usleep(20000);
++	}
+ #ifdef TW_HAS_MTP
+ 	DataManager::SetValue("tw_mtp_enabled", 0);
+ 	return true;
+diff --git a/twrpinstall/adb_install.cpp b/twrpinstall/adb_install.cpp
+index d9a517f04..601738f22 100755
+--- a/twrpinstall/adb_install.cpp
++++ b/twrpinstall/adb_install.cpp
+@@ -31,6 +31,7 @@
+ #include <unistd.h>
+ 
+ #include <atomic>
++#include <chrono>
+ #include <functional>
+ #include <map>
+ #include <utility>
+@@ -66,7 +67,7 @@ pid_t GetMiniAdbdPid() {
+ 
+ static bool SetUsbConfig(const std::string& state) {
+   android::base::SetProperty("sys.usb.config", state);
+-  return android::base::WaitForProperty("sys.usb.state", state);
++  return android::base::WaitForProperty("sys.usb.state", state, std::chrono::seconds(5));
+ }
+ 
+ // Parses the minadbd command in |message|; returns MinadbdCommand::kError upon errors.
+@@ -343,8 +344,12 @@ static void CreateMinadbdServiceAndExecuteCommands(
+ 
+   // Save the usb state to restore after the sideload operation.
+   std::string usb_state = android::base::GetProperty("sys.usb.state", "none");
++  if (usb_state.find("mtp") != std::string::npos) {
++    usb_state = (usb_state.find("adb") != std::string::npos) ? "adb" : "none";
++  }
++  std::string usb_config = android::base::GetProperty("sys.usb.config", "none");
+   // Clean up state and stop adbd.
+-  if (usb_state != "none" && !SetUsbConfig("none")) {
++  if ((usb_state != "none" || usb_config != "none") && !SetUsbConfig("none")) {
+     LOG(ERROR) << "Failed to clear USB config";
+     return INSTALL_ERROR;
+   }
